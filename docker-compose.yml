@@ -1,19 +1,90 @@
+# SimpleSight full stack (Phase 6 · SMPLSGHT-71).
+#   docker compose up --build
+# Required overrides (compose refuses to start without them):
+#   JWT_SECRET, SECRETS_ENCRYPTION_KEY  (see docs/deploy.md)
+# The api container runs `alembic upgrade head` on boot; worker and scheduler start only
+# after the api is healthy, so the schema already exists by the time they run.
 services:
   postgres:
     image: postgres:16
     environment:
-      POSTGRES_USER: simplesight
-      POSTGRES_PASSWORD: simplesight
-      POSTGRES_DB: simplesight
+      POSTGRES_USER: ${POSTGRES_USER:-simplesight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-simplesight}
+      POSTGRES_DB: ${POSTGRES_DB:-simplesight}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-simplesight}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   redis:
     image: redis:7
     ports:
       - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    command: ["api"]
+    environment: &backend_env
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-simplesight}:${POSTGRES_PASSWORD:-simplesight}@postgres:5432/${POSTGRES_DB:-simplesight}
+      REDIS_URL: redis://redis:6379/0
+      AUTO_CREATE_TABLES: "false"
+      QUEUE_EAGER: "false"
+      RATE_LIMIT_BACKEND: redis
+      COLLECTION_QUEUE: collection
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to a real secret — see docs/deploy.md}
+      SECRETS_ENCRYPTION_KEY: ${SECRETS_ENCRYPTION_KEY:?set SECRETS_ENCRYPTION_KEY to a real Fernet key — see docs/deploy.md}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=3).status==200 else 1)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  worker:
+    build: ./backend
+    command: ["worker"]
+    environment: *backend_env
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  scheduler:
+    build: ./backend
+    command: ["scheduler"]
+    environment: *backend_env
+    depends_on:
+      api:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
 
 volumes:
   pgdata:
