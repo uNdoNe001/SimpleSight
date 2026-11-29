@@ -225,3 +225,25 @@ The platform now opens on a tenant dashboard that rolls up exposure, alerts, mon
 and recent change activity across every investigation, and each investigation carries an exposure
 trend over its runs. 174 backend tests pass (ruff clean over app/collectors/tests/workers);
 frontend builds clean (tsc strict + vite). Backlog now spans 66 issues across 5 phases, all Done.
+
+## Phase 6 — Deployable Platform
+
+Epic **SMPLSGHT-67**. Packaging + ops only — no change to collection, findings, or any
+guardrail. Turns the dev-only run path into a container stack with schema migration on boot, a
+real periodic scheduler, and fail-fast config hardening.
+
+| Story | Status | Notes |
+|---|---|---|
+| SMPLSGHT-68 Backend image + migrate-on-boot | ✅ done | `backend/Dockerfile` + `docker-entrypoint.sh` — one image, three roles (api/worker/scheduler); api runs `alembic upgrade head` before serving; non-root |
+| SMPLSGHT-69 Production config hardening | ✅ done | `config.validate_production()` — refuses to boot under APP_ENV=production with dev-default secrets, create_all, or eager queue; called from lifespan + scheduler |
+| SMPLSGHT-70 Real scheduler worker | ✅ done | `workers/scheduler.py` — periodic `enqueue_due` tick across tenants (default 300s), error-surviving; replaces manual run-due; injectable deps for offline tests |
+| SMPLSGHT-71 Compose orchestration | ✅ done | docker-compose.yml — postgres/redis healthchecked, api/worker/scheduler + frontend, depends_on service_healthy so schema is migrated before workers run; prod-safe env; topology test |
+| SMPLSGHT-72 Frontend image + reverse proxy | ✅ done | `frontend/Dockerfile` (node build → nginx) + `nginx.conf` proxying /api to the api service, SPA fallback; served on :8080 |
+| SMPLSGHT-73 Deployment docs | ✅ done | `docs/deploy.md` — secrets, `docker compose up`, migrate-on-boot, scaling workers, scheduler cadence; README Deployment section |
+
+**Phase 6 complete (2026-11-29):** epic SMPLSGHT-67 + all 6 stories Done (0 open on board).
+The stack now deploys with `docker compose up --build`: Postgres + Redis + API + RQ worker +
+monitoring scheduler + nginx-served frontend, schema migrated on boot via Alembic, collection on
+the worker, due monitored investigations enqueued by the scheduler, and a startup check that
+refuses unsafe production config. 188 backend tests pass (ruff clean over app/collectors/tests/
+workers); frontend builds clean. Backlog now spans 73 issues across 6 phases, all Done.
