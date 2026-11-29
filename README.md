@@ -46,8 +46,8 @@ SimpleSight/
 ## Local development
 
 ```bash
-# Start supporting services (Postgres + Redis)
-docker compose up -d
+# Start just the supporting services for local dev (Postgres + Redis)
+docker compose up -d postgres redis
 
 # Backend (Python 3.11+)
 cd backend
@@ -61,6 +61,12 @@ cd frontend
 npm install
 npm run dev                     # http://localhost:5173
 ```
+
+## Deployment
+
+The full stack (API + RQ worker + monitoring scheduler + frontend over Postgres + Redis) runs
+from the root `docker-compose.yml`, with schema migrations applied on boot. See
+**[docs/deploy.md](docs/deploy.md)**.
 
 ## Security & ethics
 
