@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     collection_queue: str = "collection"
     queue_eager: bool = False
 
+    # Scheduler (SMPLSGHT-70): how often workers/scheduler.py ticks enqueue_due across tenants.
+    scheduler_interval_seconds: int = 300
+
     # Per-provider rate limiting (SMPLSGHT-20). Disable only for local experiments.
     rate_limit_enabled: bool = True
     # Backend for the limiter (SMPLSGHT-60): "memory" (single worker) or "redis" (shared across
@@ -57,3 +60,37 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+
+# Known dev-only defaults that must never reach a production deployment (SMPLSGHT-69).
+DEV_JWT_SECRET = "dev-only-change-me-please-set-a-real-32B+-secret"
+DEV_SECRETS_ENCRYPTION_KEY = "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
+
+
+class ConfigError(RuntimeError):
+    """Raised when settings are unsafe for the current environment."""
+
+
+def validate_production(s: Settings = settings) -> None:
+    """Fail fast when APP_ENV=production is paired with unsafe dev defaults (SMPLSGHT-69).
+
+    A no-op outside production. In production it refuses to boot if the JWT secret or the
+    secrets-encryption key are still the shipped dev defaults, if the schema would be created
+    implicitly (create_all) instead of via Alembic migrations, or if collection would run
+    inline in the API process instead of on a worker. All problems are reported at once.
+    """
+    if s.app_env != "production":
+        return
+    problems: list[str] = []
+    if s.jwt_secret == DEV_JWT_SECRET:
+        problems.append("JWT_SECRET is the dev default; set a real secret")
+    if s.secrets_encryption_key == DEV_SECRETS_ENCRYPTION_KEY:
+        problems.append("SECRETS_ENCRYPTION_KEY is the dev default; set a real Fernet key")
+    if s.auto_create_tables:
+        problems.append("AUTO_CREATE_TABLES must be false in production (use Alembic migrations)")
+    if s.queue_eager:
+        problems.append("QUEUE_EAGER must be false in production (run the RQ worker)")
+    if problems:
+        raise ConfigError(
+            "unsafe production configuration:\n  - " + "\n  - ".join(problems)
+        )

@@ -21,12 +21,14 @@ from app.api import (
     secrets,
     users,
 )
-from app.core.config import settings
+from app.core.config import settings, validate_production
 from app.db import init_db
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    # Refuse to start with unsafe dev defaults when APP_ENV=production (SMPLSGHT-69).
+    validate_production(settings)
     # Dev convenience only. In production, AUTO_CREATE_TABLES=false and the schema is
     # managed with Alembic (`alembic upgrade head`); see migrations/.
     if settings.auto_create_tables:
