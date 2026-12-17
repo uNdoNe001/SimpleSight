@@ -70,12 +70,17 @@ def test_plan_endpoint_on_draft(client):
     assert plan["target"] == "example.com"
     assert plan["additional_targets"] == ["acme.io"]
     assert plan["passive_only"] is True
-    # the MVP + Phase-2 collectors are all keyless, so all are enabled
-    assert plan["enabled_count"] == len(plan["steps"]) == 7
-    assert plan["skipped_count"] == 0
-    names = {s["collector"] for s in plan["steps"]}
+    # 7 keyless collectors are enabled; the 3 Phase-7 keyed providers are skipped (no keys).
+    assert len(plan["steps"]) == 10
+    assert plan["enabled_count"] == 7
+    assert plan["skipped_count"] == 3
+    steps = {s["collector"]: s for s in plan["steps"]}
     assert {"dns_records", "certificate_transparency", "passive_dns", "whois_rdap",
-            "historical_records", "tech_fingerprint", "email_security"} == names
+            "historical_records", "tech_fingerprint", "email_security",
+            "shodan", "securitytrails", "urlscan"} == set(steps)
+    # keyed providers are skipped with a reason naming the missing key
+    assert steps["shodan"]["enabled"] is False
+    assert "shodan_api_key" in steps["shodan"]["skip_reason"]
     assert all(s["description"] for s in plan["steps"])
 
 

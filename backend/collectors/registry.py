@@ -13,14 +13,23 @@ from collectors.dns_records import DNSRecordsCollector
 from collectors.email_security import EmailSecurityCollector
 from collectors.historical_records import HistoricalRecordsCollector
 from collectors.passive_dns import PassiveDnsCollector
+from collectors.securitytrails import SecurityTrailsCollector
+from collectors.shodan import ShodanDnsCollector
 from collectors.subdomain_takeover import SubdomainTakeoverCollector
 from collectors.tech_fingerprint import TechnologyFingerprintCollector
+from collectors.urlscan import UrlscanCollector
 from collectors.whois_rdap import WhoisRdapCollector
 
 
 def default_collectors() -> list[Collector]:
-    """Instantiate the collectors enabled for the MVP (all passive, all keyless)."""
+    """Instantiate the enabled collectors — all passive.
+
+    The first group is keyless (always runs); the Phase-7 group is key-gated and SKIPs
+    cleanly until a tenant configures the matching provider key (the runner turns a missing
+    key into SKIPPED, never a failure). Their keys surface via `required_secret_names`.
+    """
     return [
+        # Keyless passive sources (MVP + Phase 2).
         DNSRecordsCollector(),
         CertificateTransparencyCollector(),
         PassiveDnsCollector(),
@@ -28,6 +37,10 @@ def default_collectors() -> list[Collector]:
         HistoricalRecordsCollector(),
         TechnologyFingerprintCollector(),
         EmailSecurityCollector(),
+        # Keyed passive providers (Phase 7) — skipped until their key is configured.
+        ShodanDnsCollector(),
+        SecurityTrailsCollector(),
+        UrlscanCollector(),
     ]
 
 
