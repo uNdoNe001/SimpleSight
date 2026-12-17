@@ -247,3 +247,24 @@ monitoring scheduler + nginx-served frontend, schema migrated on boot via Alembi
 the worker, due monitored investigations enqueued by the scheduler, and a startup check that
 refuses unsafe production config. 188 backend tests pass (ruff clean over app/collectors/tests/
 workers); frontend builds clean. Backlog now spans 73 issues across 6 phases, all Done.
+
+## Phase 7 — Keyed Passive Collectors
+
+Epic **SMPLSGHT-74**. New passive collectors that query third-party OSINT databases, each gated
+by a tenant-configured provider key. Same contract as the keyless collectors: declare
+required_keys, SKIP (never fail) without the key, surface the key via required_secret_names().
+Still passive (provider datasets, no probing), evidence-backed, nothing invented.
+
+| Story | Status | Notes |
+|---|---|---|
+| SMPLSGHT-75 Shodan DNS-domain collector | ✅ done | `collectors/shodan.py` — subdomains + A/AAAA IPs from Shodan's DNS DB; key `shodan_api_key`; `collectors/scope.py` shared host filter |
+| SMPLSGHT-76 SecurityTrails subdomains | ✅ done | `collectors/securitytrails.py` — passive-DNS subdomain enumeration (APIKEY header); key `securitytrails_api_key` |
+| SMPLSGHT-77 urlscan.io collector | ✅ done | `collectors/urlscan.py` — related hosts/servers/IPs from public scans (API-Key header), in-scope results only; key `urlscan_api_key` |
+| SMPLSGHT-78 Register + wire plan/secrets/docs | ✅ done | added to default_collectors(); keys surface in Provider-keys UI + discovery plan (skipped-with-reason); .env.example + plan test + registry test |
+
+**Phase 7 complete (2026-12-17):** epic SMPLSGHT-74 + all 4 stories Done (0 open on board).
+Collector roster is now 10 (7 keyless always-on + 3 keyed, skipped until a key is set). Once a
+tenant adds a key on the Provider-keys page, that provider runs on the next investigation and
+enriches discovery (more subdomains/IPs/tech → higher noisy-OR confidence, feeds takeover
+detection). 203 backend tests pass (ruff clean over app/collectors/tests/workers); frontend
+builds clean. Backlog now spans 78 issues across 7 phases, all Done.
